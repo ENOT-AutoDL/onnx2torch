@@ -160,11 +160,13 @@ def convert(  # pylint: disable=too-many-locals, too-many-branches, too-many-sta
         torch_nodes[name] = torch_graph.call_module(module_name=name, args=tuple(args), kwargs=kwargs)
 
     # Create output nodes
-    onnx_output_nodes = [onnx_graph.value_as_node_output(value_name)[0] for value_name in onnx_graph.output_values]
-    # Delete duplicates and save order
-    onnx_output_nodes = list(OrderedDict.fromkeys(onnx_output_nodes))
-
-    torch_output_nodes = [torch_nodes[onnx_node.unique_name] for onnx_node in onnx_output_nodes]
+    torch_output_nodes = []
+    for value_name in onnx_graph.output_values:
+        producer, index = onnx_graph.value_as_node_output(value_name)
+        result = torch_nodes[producer.unique_name]
+        if len(producer.output_values) > 1:
+            result = torch_graph.call_function(getitem, args=(result, index))
+        torch_output_nodes.append(result)
     if len(torch_output_nodes) == 1:
         torch_output_nodes = torch_output_nodes[0]
     torch_graph.output(torch_output_nodes)
