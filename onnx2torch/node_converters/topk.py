@@ -30,6 +30,11 @@ class OnnxTopK(nn.Module, OnnxToTorchModule):  # pylint: disable=missing-class-d
     ) -> Tuple[torch.Tensor, torch.Tensor]:
         k = k[0] if isinstance(k, torch.Tensor) else k
 
+        if self.sorted:
+            order = torch.argsort(input_tensor, dim=self.dim, descending=self.largest, stable=True)
+            indices = order.narrow(self.dim, 0, int(k))
+            return input_tensor.gather(self.dim, indices), indices
+
         top_k = torch.topk(
             input_tensor,
             k=k,
