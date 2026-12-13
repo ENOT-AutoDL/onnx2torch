@@ -16,7 +16,7 @@ from onnx2torch.utils.common import OperationConverterResult
 
 class OnnxNonZero(nn.Module, OnnxToTorchModule):
     def forward(self, input_tensor: torch.Tensor) -> torch.Tensor:
-        return torch.nonzero(input_tensor)
+        return torch.nonzero(input_tensor).transpose(0, 1)
 
 
 @add_converter(operation_type='NonZero', version=13)
