@@ -35,10 +35,21 @@ class OnnxRange(nn.Module, OnnxToTorchModuleWithCustomExport):
         limit: Union[torch.Tensor, float, int],
         delta: Union[torch.Tensor, float, int],
     ) -> torch.Tensor:
+        dtype = start.dtype if isinstance(start, torch.Tensor) else None
+        start = self._get_scalar(start)
+        limit = self._get_scalar(limit)
+        delta = self._get_scalar(delta)
+
+        # ONNX returns an empty vector if the step points away from the limit.
+        # Equal bounds give arange that result without special-casing a zero step.
+        if (delta > 0 and start > limit) or (delta < 0 and start < limit):
+            limit = start
+
         return torch.arange(
-            start=self._get_scalar(start),
-            end=self._get_scalar(limit),
-            step=self._get_scalar(delta),
+            start=start,
+            end=limit,
+            step=delta,
+            dtype=dtype,
             device=self.dummy_buffer.device,
         )
 
