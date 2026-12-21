@@ -12,14 +12,28 @@ from onnx2torch.utils.common import onnx_mapping_from_node
 
 
 class OnnxDepthToSpace(nn.Module, OnnxToTorchModule):  # pylint: disable=missing-docstring
-    def __init__(self, blocksize: int):
+    # Keep the one-argument constructor compatible with the original pixel shuffle module.
+    def __init__(self, blocksize: int, mode: str = 'CRD'):
         super().__init__()
+        if mode not in ('CRD', 'DCR'):
+            raise NotImplementedError(f'Unsupported DepthToSpace mode: {mode}')
+
         self._upscale_factor = blocksize
+        self._mode = mode
 
     def forward(self, input_tensor: torch.Tensor) -> torch.Tensor:  # pylint: disable=missing-function-docstring
-        return torch.pixel_shuffle(input_tensor, upscale_factor=self._upscale_factor)
+        block = self._upscale_factor
+        if self._mode == 'CRD':
+            return torch.pixel_shuffle(input_tensor, upscale_factor=block)
+
+        # DCR packs the two block offsets before the output channel.
+        batch, channels, height, width = input_tensor.shape
+        out_channels = channels // (block * block)
+        blocks = input_tensor.reshape(batch, block, block, out_channels, height, width)
+        return blocks.permute(0, 3, 4, 1, 5, 2).reshape(batch, out_channels, height * block, width * block)
 
 
+@add_converter(operation_type='DepthToSpace', version=1)
 @add_converter(operation_type='DepthToSpace', version=11)
 @add_converter(operation_type='DepthToSpace', version=13)
 def _(node: OnnxNode, graph: OnnxGraph) -> OperationConverterResult:
@@ -28,10 +42,7 @@ def _(node: OnnxNode, graph: OnnxGraph) -> OperationConverterResult:
     blocksize: int = node.attributes['blocksize']  # required
     mode: str = node.attributes.get('mode', 'DCR')
 
-    if mode != 'CRD':
-        raise NotImplementedError('DepthToSpace for mode other than CRD is not implemented')
-
     return OperationConverterResult(
-        torch_module=OnnxDepthToSpace(blocksize=blocksize),
+        torch_module=OnnxDepthToSpace(blocksize=blocksize, mode=mode),
         onnx_mapping=onnx_mapping_from_node(node=node),
     )
