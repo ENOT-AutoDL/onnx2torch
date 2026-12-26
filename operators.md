@@ -100,7 +100,7 @@ Minimal tested opset version 9, maximum tested opset version 16, recommended ops
 | QuantizeLinear            | N         |                                                                                                                                                               |
 | RNN                       | N         |                                                                                                                                                               |
 | RandomNormal              | N         |                                                                                                                                                               |
-| RandomNormalLike          | N         |                                                                                                                                                               |
+| RandomNormalLike          | Y         | Seeds use a device-local PyTorch generator. Samples may differ from ONNX Runtime.                                                                             |
 | RandomUniform             | N         |                                                                                                                                                               |
 | RandomUniformLike         | N         |                                                                                                                                                               |
 | Reciprocal                | Y         |                                                                                                                                                               |
