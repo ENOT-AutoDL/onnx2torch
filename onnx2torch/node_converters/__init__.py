@@ -38,6 +38,7 @@ from onnx2torch.node_converters.nms import *
 from onnx2torch.node_converters.nonzero import *
 from onnx2torch.node_converters.pad import *
 from onnx2torch.node_converters.pow import *
+from onnx2torch.node_converters.random_normal_like import *
 from onnx2torch.node_converters.range import *
 from onnx2torch.node_converters.reciprocal import *
 from onnx2torch.node_converters.reduce import *
