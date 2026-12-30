@@ -1,5 +1,6 @@
 __all__ = [
     'OnnxClip',
+    'OnnxClipDynamic',
 ]
 
 from typing import Optional
@@ -32,7 +33,29 @@ class OnnxClip(nn.Module, OnnxToTorchModule):  # pylint: disable=missing-docstri
         return torch.clamp(input_tensor, self.min_val, self.max_val)
 
 
-def _create_torch_module(min_val: Optional[torch.Tensor], max_val: Optional[torch.Tensor]) -> nn.Module:
+class OnnxClipDynamic(nn.Module, OnnxToTorchModule):
+    """Keep both bounds as tensor inputs when either one is computed at runtime."""
+
+    def forward(
+        self,
+        input_tensor: torch.Tensor,
+        min_val: Optional[torch.Tensor] = None,
+        max_val: Optional[torch.Tensor] = None,
+    ) -> torch.Tensor:
+        """Clamp using the original positional min and max inputs from ONNX."""
+        return torch.clamp(input_tensor, min=min_val, max=max_val)
+
+
+def _constant_bound(name: str, graph: OnnxGraph) -> Optional[Number]:
+    if not name:
+        return None
+
+    value = get_const_value(name, graph)
+    # Converting integer limits through float loses precision above 2**53.
+    return value.item() if isinstance(value, torch.Tensor) else value
+
+
+def _create_torch_module(min_val: Optional[Number], max_val: Optional[Number]) -> nn.Module:
     if min_val is None and max_val is None:
         torch_module = nn.Identity()
     elif min_val == 0 and max_val is None:
@@ -49,15 +72,17 @@ def _create_torch_module(min_val: Optional[torch.Tensor], max_val: Optional[torc
 @add_converter(operation_type='Clip', version=12)
 @add_converter(operation_type='Clip', version=13)
 def _(node: OnnxNode, graph: OnnxGraph) -> OperationConverterResult:
-    # Min and Max inputs are optional
-    min_name = node.input_values[1] if len(node.input_values) > 1 else None
-    max_name = node.input_values[2] if len(node.input_values) > 2 else None
-
+    # Optional inputs may be absent or represented by an empty name.
+    _, *bounds = node.input_values
     try:
-        min_val = float(get_const_value(min_name, graph)) if min_name is not None else None
-        max_val = float(get_const_value(max_name, graph)) if max_name is not None else None
-    except KeyError as exc:
-        raise NotImplementedError('Dynamic value of min/max is not implemented') from exc
+        min_val = _constant_bound(bounds[0], graph) if bounds else None
+        max_val = _constant_bound(bounds[1], graph) if len(bounds) > 1 else None
+    except KeyError:
+        # Let the graph wire initializers, upstream outputs and skipped slots.
+        return OperationConverterResult(
+            torch_module=OnnxClipDynamic(),
+            onnx_mapping=onnx_mapping_from_node(node),
+        )
 
     torch_module = _create_torch_module(min_val=min_val, max_val=max_val)
 
