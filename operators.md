@@ -20,7 +20,7 @@ Minimal tested opset version 9, maximum tested opset version 16, recommended ops
 | BitShift                  | N         |                                                                                                                                                               |
 | Cast                      | Y         |                                                                                                                                                               |
 | Ceil                      | Y         |                                                                                                                                                               |
-| Clip                      | Y         | Dynamic value of min/max is not implemented                                                                                                                   |
+| Clip                      | Y         |                                                                                                                                                               |
 | Compress                  | N         |                                                                                                                                                               |
 | Concat                    | Y         |                                                                                                                                                               |
 | ConcatFromSequence        | N         |                                                                                                                                                               |
